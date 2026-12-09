@@ -1,0 +1,8 @@
+data/
+venv/
+.idea/
+__pycache__/
+*.pyc
+weights/
+*.tar.gz
+.env
