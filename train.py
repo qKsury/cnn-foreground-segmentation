@@ -48,7 +48,7 @@ my_optimizer = torch.optim.AdamW(model1.parameters(), lr=0.001, weight_decay=0.0
 
 
 weights_dir = Path("weights")
-
+weights_dir.mkdir(parents=True, exist_ok=True)
 
 def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, use_validation=False, validation_loader=None):
     if use_validation and validation_loader is None:
