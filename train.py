@@ -36,8 +36,8 @@ del NOT_USED2
 
 
 
-my_train_loader = DataLoader(data_for_train, batch_size = 16, shuffle=True)
-val_loader = DataLoader(data_for_val, batch_size = 16, shuffle=False)
+my_train_loader = DataLoader(data_for_train, batch_size = 16, shuffle=True, num_workers=4, pin_memory=True)
+val_loader = DataLoader(data_for_val, batch_size = 16, shuffle=False, num_workers=4, pin_memory=True)
 
 
 model1 = ZeffirusSon().to(my_device)
