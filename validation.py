@@ -13,7 +13,7 @@ def validation(model, val_loader, criterion, device):
             masks = masks.to(device)
 
             prediction = model(images)
-            loss = criterion(prediction, masks)
+            loss = criterion(prediction, (masks > 0.5).float())
 
             full_error += loss.item() * len(images)
             cnt += len(images)

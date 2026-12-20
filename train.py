@@ -6,7 +6,7 @@ from model import *
 from time import perf_counter
 from validation import validation
 from pathlib import Path
-
+from metrics import get_metrics_score
 
 
 if torch.cuda.is_available():
@@ -79,7 +79,7 @@ def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, u
 
             prediction = model(images)
 
-            loss = criterion(prediction, masks)
+            loss = criterion(prediction, (masks > 0.5).float())
 
 
             loss.backward()
@@ -143,3 +143,6 @@ def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, u
                 early_stop_reference = val_loss
 
 train_model(model1, my_train_loader, my_criterion, my_optimizer, my_device, epohas_cnt=50, use_validation=True, validation_loader=val_loader)
+
+model1.load_state_dict(torch.load(weights_dir / f"zeffirus.pth"))
+print(get_metrics_score(val_loader, model1))
