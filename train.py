@@ -36,15 +36,16 @@ del NOT_USED2
 
 
 
-my_train_loader = DataLoader(data_for_train, batch_size = 16, shuffle=True, num_workers=4, pin_memory=True)
-val_loader = DataLoader(data_for_val, batch_size = 16, shuffle=False, num_workers=4, pin_memory=True)
+my_train_loader = DataLoader(data_for_train, batch_size = 4, shuffle=True, num_workers=4, pin_memory=True)
+val_loader = DataLoader(data_for_val, batch_size = 4, shuffle=False, num_workers=4, pin_memory=True)
 
 
 model1 = ZeffirusSon().to(my_device)
+model2 = ZeffirusSonsBrotherVGG16BN().to(my_device)
 
 
 my_criterion = nn.BCEWithLogitsLoss()
-my_optimizer = torch.optim.AdamW(model1.parameters(), lr=0.001, weight_decay=0.01)
+my_optimizer = torch.optim.AdamW(model2.parameters(), lr=0.001, weight_decay=0.01)
 
 
 weights_dir = Path("weights")
@@ -121,7 +122,7 @@ def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, u
 
             if val_loss < best_val_loss:
                 best_val_loss = val_loss
-                torch.save(model.state_dict(), weights_dir / f"zeffirus.pth")
+                torch.save(model.state_dict(), weights_dir / f"zeffirusVGG.pth")
 
 
 
@@ -142,7 +143,16 @@ def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, u
                 epoch_without_improvement = 0
                 early_stop_reference = val_loss
 
-train_model(model1, my_train_loader, my_criterion, my_optimizer, my_device, epohas_cnt=50, use_validation=True, validation_loader=val_loader)
+train_model(model2, my_train_loader, my_criterion, my_optimizer, my_device, epohas_cnt=50, use_validation=True, validation_loader=val_loader)
 
-model1.load_state_dict(torch.load(weights_dir / f"zeffirus.pth"))
-print(get_metrics_score(val_loader, model1))
+model2.load_state_dict(torch.load(weights_dir / f"zeffirusVGG.pth"))
+print(get_metrics_score(val_loader, model2))
+
+
+# Как переключить обучение на другую модель:
+# 43–44: создай экземпляр нужного класса из model.py и перенеси его на my_device.
+# 48: выбери модель в оптимизаторе
+# 125 и 148: задай новое имя файла весов, одинаковое при сохранении и загрузке.
+# 146: передай выбранную модель и её оптимизатор в train_model.
+# 148–149: загрузи лучшие веса в ту же модель и передай её в get_metrics_score.
+# По необходимости: измени batch_size в строках 39–40 и число эпох в строке 146.
