@@ -1,4 +1,4 @@
-from model import ZeffirusSon
+from model import ZeffirusSon, ZeffirusSonsBrotherVGG16BN
 from model_output import get_visual_good_output
 from torchvision import torch
 from pathlib import Path
@@ -7,8 +7,8 @@ from torchvision.transforms import ToTensor
 
 img_to_tensor = ToTensor()
 
-ZeffirusSon = ZeffirusSon()
-ZeffirusSon.load_state_dict(torch.load('weights/zeffirus.pth'))
+ZeffirusSon = ZeffirusSonsBrotherVGG16BN()
+ZeffirusSon.load_state_dict(torch.load('weights/zeffirusVGG.pth'))
 ZeffirusSon.eval()
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')

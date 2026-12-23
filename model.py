@@ -1,6 +1,11 @@
 import torch.nn as nn
 import torch
 import torch.nn.functional
+
+
+
+
+# Первая модель
 class ZeffirusSon(nn.Module):
     def __init__(self):
         super().__init__()
@@ -36,8 +41,8 @@ class ZeffirusSon(nn.Module):
         return x
 
 
-
-
+#--------------------------------------------------------------------------------------------------------------------------------------
+# вторая модель
 
 class ZeffirusSonsBrotherVGG16BN(nn.Module):
     def __init__(self):
@@ -215,3 +220,215 @@ class ZeffirusSonsBrotherVGG16BN(nn.Module):
         return x
 
 
+#--------------------------------------------------------------------------------------------------------------------------------------
+# 3-я модель
+
+class REBNCONV(nn.Module):
+    def __init__(self, in_channels, out_channels, delation =1):
+        super().__init__()
+
+        self.conv = nn.Sequential(
+            nn.Conv2d(in_channels=in_channels, out_channels=out_channels, kernel_size=3,  padding= delation, dilation=delation),
+            nn.BatchNorm2d(num_features=out_channels),
+            nn.ReLU()
+        )
+    def forward(self, x):
+        return self.conv(x)
+
+
+class RSU(nn.Module):
+    def __init__(self, depth, in_channels, mid_channels, out_channels):
+        super().__init__()
+
+        self.depth = depth
+        self.input_conv = REBNCONV(in_channels, out_channels)
+
+
+
+
+        self.encoder = nn.ModuleList()
+        self.encoder.append(REBNCONV(out_channels, mid_channels))
+
+        for _ in range(depth - 2):
+            self.encoder.append(REBNCONV(mid_channels, mid_channels))
+
+
+
+
+        self.pool = nn.MaxPool2d(kernel_size=2, stride=2, ceil_mode=True)
+
+        self.bottleneck = REBNCONV(mid_channels, mid_channels, delation = 2)
+
+
+
+
+
+        self.decoder = nn.ModuleList()
+
+        for _ in range(depth - 2):
+            self.decoder.append(
+                REBNCONV(2 * mid_channels, mid_channels)
+            )
+
+        self.decoder.append(
+            REBNCONV(2 * mid_channels, out_channels)
+        )
+
+
+
+
+    def forward(self, x):
+        x = self.input_conv(x)
+        out_1  = x
+
+        outs = []
+
+        kstl = 0
+        for layer in self.encoder:
+            x = layer(x)
+            outs.append(x)
+            if kstl == self.depth - 2:
+                break
+            kstl +=1
+            x = self.pool(x)
+
+        x = self.bottleneck(x)
+
+        for i, out in enumerate(outs[::-1]):
+            x = torch.nn.functional.interpolate(x, size=out.shape[-2:], mode="bilinear", align_corners=False)
+            x = torch.cat((out, x), dim=1)
+            x = self.decoder[i](x)
+
+
+        return x + out_1
+
+
+
+
+
+
+class RSU4F(nn.Module):
+    def __init__(self, in_channels, mid_channels, out_channels):
+        super().__init__()
+
+        self.input_conv = REBNCONV(in_channels, out_channels)
+
+        self.encoder = nn.ModuleList([
+            REBNCONV(out_channels, mid_channels, 1),
+            REBNCONV(mid_channels, mid_channels, 2),
+            REBNCONV(mid_channels, mid_channels, 4)
+        ])
+
+        self.bottleneck = REBNCONV(mid_channels, mid_channels, 8)
+
+        self.decoder = nn.ModuleList([
+            REBNCONV(2 * mid_channels, mid_channels, 4),
+            REBNCONV(2 * mid_channels, mid_channels, 2),
+            REBNCONV(2 * mid_channels, out_channels, 1)
+        ])
+
+    def forward(self, x):
+        x = self.input_conv(x)
+        out_1 = x
+
+        outs = []
+
+        for layer in self.encoder:
+            x = layer(x)
+            outs.append(x)
+
+        x = self.bottleneck(x)
+
+        for i, out in enumerate(outs[::-1]):
+            x = torch.cat((x, out), dim=1)
+            x = self.decoder[i](x)
+
+        return x + out_1
+
+
+class ZeffirusSisterU2Net(nn.Module):
+    def __init__(self, in_channels=3, out_channels=1):
+        super().__init__()
+
+        self.encoder = nn.ModuleList([
+            RSU(7, in_channels, 32, 64),
+            RSU(6, 64, 32, 128),
+            RSU(5, 128, 64, 256),
+            RSU(4, 256, 128, 512),
+            RSU4F(512, 256, 512),
+            RSU4F(512, 256, 512)
+        ])
+
+        self.pool = nn.MaxPool2d(
+            kernel_size=2,
+            stride=2,
+            ceil_mode=True
+        )
+
+        self.decoder = nn.ModuleList([
+            RSU4F(1024, 256, 512),
+            RSU(4, 1024, 128, 256),
+            RSU(5, 512, 64, 128),
+            RSU(6, 256, 32, 64),
+            RSU(7, 128, 16, 64)
+        ])
+
+        self.side = nn.ModuleList([
+            nn.Conv2d(channels, out_channels, 3, padding=1)
+            for channels in [64, 64, 128, 256, 512, 512]
+        ])
+
+        self.fusion = nn.Conv2d(
+            6 * out_channels,
+            out_channels,
+            kernel_size=1
+        )
+
+    def forward(self, x, return_side_outputs=False):
+        input_size = x.shape[-2:]
+
+        encoder_outs = []
+
+        for i, layer in enumerate(self.encoder):
+            x = layer(x)
+            encoder_outs.append(x)
+
+            if i != len(self.encoder) - 1:
+                x = self.pool(x)
+
+        decoder_outs = []
+
+        for i, out in enumerate(encoder_outs[:-1][::-1]):
+            x = torch.nn.functional.interpolate(
+                x,
+                size=out.shape[-2:],
+                mode="bilinear",
+                align_corners=False
+            )
+
+            x = torch.cat((x, out), dim=1)
+            x = self.decoder[i](x)
+            decoder_outs.append(x)
+
+        features = decoder_outs[::-1] + [encoder_outs[-1]]
+        side_outs = []
+
+        for i, feature in enumerate(features):
+            out = self.side[i](feature)
+
+            out = torch.nn.functional.interpolate(
+                out,
+                size=input_size,
+                mode="bilinear",
+                align_corners=False
+            )
+
+            side_outs.append(out)
+
+        x = torch.cat(side_outs, dim=1)
+        x = self.fusion(x)
+
+        if return_side_outputs:
+            return (x, *side_outs)
+
+        return x

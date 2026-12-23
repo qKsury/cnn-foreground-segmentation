@@ -1,7 +1,4 @@
 from time import perf_counter
-
-# start = perf_counter()
-
 from pathlib import Path
 from  PIL import Image
 from torch.utils.data import Dataset
@@ -21,7 +18,6 @@ def random_horizontal_flip(img_tensor, mask_tensor):
         return img_tensor, mask_tensor
     else:
         return img_tensor, mask_tensor
-# print("импорты", perf_counter() - start)
 
 
 def get_coord_for_canvas(img, canvas_width = 400, canvas_height = 400):
@@ -90,7 +86,3 @@ class ImageDataset(Dataset):
                 return random_horizontal_flip(image, mask)
             case (True, False):
                 return put_img_to_canvas_and_make_tensor(image, mask)
-
-
-#'data/DUTS-TR/DUTS-TR-Image'
-#'data/DUTS-TR/DUTS-TR-Mask'
