@@ -116,7 +116,7 @@ def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, u
 
             if val_loss < best_val_loss:
                 best_val_loss = val_loss
-                torch.save(model.state_dict(), weights_dir / f"zeffirusU2Net.pth")
+                torch.save(model.state_dict(), weights_dir / f"zeffirusU2Net_contin.pth")
 
 
 
@@ -137,7 +137,10 @@ def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, u
                 epoch_without_improvement = 0
                 early_stop_reference = val_loss
 
+
+checkpoiint = weights_dir / f"zeffirusU2Net.pth"
+model3.load_state_dict(torch.load(checkpoiint, map_location=my_device, weights_only=True))
 train_model(model3, my_train_loader, my_criterion, my_optimizer, my_device, epohas_cnt=50, use_validation=True, validation_loader=val_loader)
 
-model3.load_state_dict(torch.load(weights_dir / f"zeffirusU2Net.pth"))
+model3.load_state_dict(torch.load(weights_dir / f"zeffirusU2Net_contin.pth"))
 print(get_metrics_score(val_loader, model3))
