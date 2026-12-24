@@ -1,8 +1,5 @@
-data/
-venv/
-.idea/
-__pycache__/
-*.pyc
-weights/
-*.tar.gz
-.env
+/*
+!/.gitignore
+!/*.py
+!/requirements.txt
+!/README.md

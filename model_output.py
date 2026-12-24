@@ -26,19 +26,17 @@ def get_visual_good_output(model, image_path):
     img_tensor = img_tensor.unsqueeze(0)
     with torch.no_grad():
         mask_tensor = model(img_tensor).sigmoid()
-    mask_tensor = mask_tensor.squeeze(0)
-    img_tensor = img_tensor.squeeze(0)
+    output_dir = Path('output') / type(model).__name__
+    save_visual_output(image_path, img_tensor.squeeze(0).cpu(), mask_tensor.squeeze(0).cpu(), output_dir)
 
-    mask_plus_img_tensor = make_mask_transparent(mask_tensor, img_tensor)
 
-    output = Path('output')
-    output.mkdir(parents=True, exist_ok=True)
-    done_set = Path((output / f'{image_path.name}'))
+def save_visual_output(image_path, img_tensor, mask_tensor, output_dir=Path('output'), *, target=None):
+    done_set = output_dir / image_path.name
     done_set.mkdir(parents=True, exist_ok=True)
 
-    mask_img = to_pil_image(mask_tensor.cpu()).convert('L')
-    mask_plus_img = to_pil_image(mask_plus_img_tensor.cpu()).convert('RGB')
-    mask_img.save(done_set / f'{image_path.stem}__MASK.png')
-    mask_plus_img.save(done_set / f'{image_path.stem}__MASK_ON_IMG.jpg')
-    img.save(done_set / image_path.name)
-
+    overlay = make_mask_transparent(mask_tensor, img_tensor)
+    to_pil_image(img_tensor).save(done_set / image_path.name)
+    to_pil_image(mask_tensor).save(done_set / f'{image_path.stem}__MASK.png')
+    to_pil_image(overlay).save(done_set / f'{image_path.stem}__MASK_ON_IMG.jpg')
+    if target is not None:
+        to_pil_image(target).save(done_set / f'{image_path.stem}__TARGET.png')

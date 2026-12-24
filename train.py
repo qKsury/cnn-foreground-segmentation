@@ -35,8 +35,8 @@ my_train_loader = DataLoader(data_for_train, batch_size = 4, shuffle=True, num_w
 val_loader = DataLoader(data_for_val, batch_size = 4, shuffle=False, num_workers=4, pin_memory=True)
 
 
-model1 = ZeffirusSon().to(my_device)
-model2 = ZeffirusSonsBrotherVGG16BN().to(my_device)
+# model1 = ZeffirusSon().to(my_device)
+# model2 = ZeffirusSonsBrotherVGG16BN().to(my_device)
 model3 = ZeffirusSisterU2Net().to(my_device)
 
 
@@ -46,6 +46,7 @@ my_optimizer = torch.optim.AdamW(model3.parameters(), lr=0.001, weight_decay=0.0
 
 weights_dir = Path("weights")
 weights_dir.mkdir(parents=True, exist_ok=True)
+new_weights = weights_dir / "zeffirusU2Net_new.pth"
 
 def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, use_validation=False, validation_loader=None):
     if use_validation and validation_loader is None:
@@ -116,7 +117,7 @@ def train_model(model, train_loader, criterion, optimizer, device, epohas_cnt, u
 
             if val_loss < best_val_loss:
                 best_val_loss = val_loss
-                torch.save(model.state_dict(), weights_dir / f"zeffirusU2Net_contin.pth")
+                torch.save(model.state_dict(), new_weights)
 
 
 
@@ -142,5 +143,5 @@ checkpoiint = weights_dir / f"zeffirusU2Net.pth"
 model3.load_state_dict(torch.load(checkpoiint, map_location=my_device, weights_only=True))
 train_model(model3, my_train_loader, my_criterion, my_optimizer, my_device, epohas_cnt=50, use_validation=True, validation_loader=val_loader)
 
-model3.load_state_dict(torch.load(weights_dir / f"zeffirusU2Net_contin.pth"))
+model3.load_state_dict(torch.load(new_weights))
 print(get_metrics_score(val_loader, model3))
